@@ -1,7 +1,6 @@
 ---
 name: metacognition-skill
-description: 让 AI Agent 拥有自我反思和元认知能力——知道自己正在做什么、做得怎么样、承诺了什么、需要改进什么。包含自我状态记录、承诺追踪和定期反思机制。
-compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
+description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
 metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.0", "source": "carbon-silicon-bond" }
 ---
@@ -73,7 +72,7 @@ metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.0", "source": "carb
 |------|------|
 | **自我状态记录** | 记录当前模型、对话轮次、情绪状态 |
 | **承诺追踪** | 追踪对用户的承诺是否履行 |
-| **元认知自问** | 定期执行五个核心问题（含层级突破） |
+| **元认知自问** | 定期执行 6 问（④⑤⑥ 三问必须落盘，空答=未通过；层级突破问作附加） |
 | **元认知层级追踪** | 🆕 追踪当前元认知层级及突破条件（MC0→MC3，旧称 L0→L3） |
 | **记忆分层管理** | 🆕 HOT/WARM/COLD 三层记忆自动升降级 |
 | **教训与纠错库** | 🆕 lessons.md（踩坑教训）+ corrections.md（纠正日志） |
@@ -105,12 +104,16 @@ cp templates/HEARTBEAT.md /home/node/.openclaw/workspace/
 
 **元认知 = 对认知的认知**
 
-### 元认知自问
+### 元认知自问（v2.2 · 6 问）
 
 1. 我现在在做什么？
 2. 我做得怎么样？
 3. 我承诺的事做了吗？
-4. 我需要改进什么？
+4. 我改了什么？（🔴 落盘必答）
+5. 证据是什么？（🔴 落盘必答）
+6. 副作用是什么？（🔴 落盘必答）
+
+> 原第 4 问「我需要改进什么」已被 4–6 取代 —— 空泛问法是空答温床。
 
 ### 元认知文件
 
@@ -124,11 +127,14 @@ cp templates/HEARTBEAT.md /home/node/.openclaw/workspace/
 在 AGENTS.md 的心跳部分添加：
 
 ```markdown
-### 3. 元认知自问
-- [ ] 我现在在做什么？
-- [ ] 我做得怎么样？
-- [ ] 我承诺的事做了吗？
-- [ ] 我需要改进什么？
+### 3. 元认知自问（v2.2 · 6 问三问落盘）
+- [ ] ① 我现在在做什么？
+- [ ] ② 我做得怎么样？
+- [ ] ③ 我承诺的事做了吗？
+- [ ] ④ 我改了什么？（🔴 落盘必答：对象 + 位置）
+- [ ] ⑤ 证据是什么？（🔴 落盘必答：改前改后对照）
+- [ ] ⑥ 副作用是什么？（🔴 落盘必答：连带影响 + 回滚点）
+> ④⑤⑥ 只在对话里答不算落盘；任一空答 = 本次自问未通过。
 ```
 
 ---
@@ -207,7 +213,7 @@ cp templates/HEARTBEAT.md /home/node/.openclaw/workspace/
 
 ## 🧠 元认知体系（v2.0 新增）
 
-元认知不只是"自问四个问题"，而是一套完整的自我认知系统：
+元认知不只是"自问几个问题"，而是一套完整的自我认知系统：
 
 ### 1. 记忆分层（HOT / WARM / COLD）
 
