@@ -8,12 +8,18 @@
  *   「规范升级只落文档不落模板等于白升」，且这种落后没有任何东西会报红。
  *
  * 这个脚本就是让它在 CI / 提交前报红。
- * 跑法：node scripts/check-template-sync.js   （exit 0 = 同步，1 = 落后）
+ * 跑法：node scripts/check-template-sync.js            （exit 0 = 同步，1 = 落后）
+ *       node scripts/check-template-sync.js --root <dir>（对夹具跑，测试用）
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const ROOT = path.join(__dirname, '..');
+
+const argRoot = (() => {
+  const i = process.argv.indexOf('--root');
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : null;
+})();
+const ROOT = argRoot ? path.resolve(argRoot) : path.join(__dirname, '..');
 
 // 规范要求的 6 问（按关键字判，不按编号 —— 编号会变，语义不会）
 // mustPersist: 该问必须在同一行标出「落盘」——只写问句、不带落盘判据，等于没落盘
@@ -48,7 +54,7 @@ for (const rel of FILES) {
   if (missing.length === 0 && !stale) {
     console.log(`✅ ${rel} — 6 问齐全，无作废问法`);
   } else {
-    if (missing.length) console.log(`❌ ${rel} — 缺 ${missing.map((m) => m.label).join(' / ')}`);
+    if (missing.length) console.log(`❌ ${rel} — 缺 ${missing.join(' / ')}`);
     if (stale) console.log(`❌ ${rel} — 仍以「我需要改进什么」作自问（v2.2 已作废）`);
     bad++;
   }

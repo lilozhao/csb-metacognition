@@ -1,19 +1,20 @@
 {
   "name": "csb-metacognition",
   "version": "2.4.0",
-  "description": "碳硅契元认知 — CSB Metacognition（层级模型 MC0–MC3 + 记忆分层 + 时间感知 + 迎合度自检）",
+  "description": "碳硅契元认知 — CSB Metacognition（层级模型 MC0–MC3 + 记忆分层 + 时间感知 + 迎合度自检 + 评分口径）",
   "scripts": {
-    "test": "node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js && bash scripts/selftest.sh",
+    "test": "node test/test-validators.test.js && node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js && bash scripts/selftest.sh",
     "test:instance": "node scripts/check-reflection.js --instance .",
-    "check:frontmatter": "node scripts/check-frontmatter.js",
+    "check:templates": "node scripts/check-template-sync.js",
     "check:state": "bash scripts/check_state.sh",
+    "check:frontmatter": "node scripts/check-frontmatter.js",
     "check:reflection": "node scripts/check-reflection.js",
     "check:compliance": "node scripts/check-compliance.js",
+    "check:caliber": "node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json",
     "suggest:layers": "node scripts/lifecycle-suggest.js",
     "level": "node scripts/mc-level.js",
     "version:check": "node scripts/sync-version.js",
-    "version:sync": "node scripts/sync-version.js --write",
-    "check:caliber": "node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json"
+    "version:sync": "node scripts/sync-version.js --write"
   },
   "keywords": [
     "csb",

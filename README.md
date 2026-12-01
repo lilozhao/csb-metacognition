@@ -228,7 +228,7 @@ cp skills/metacognition-skill/self-improving/README.md self-improving/
 ## 🧪 校验（v2.3.0 起）
 
 ```bash
-npm test                                                          # 结构闸 + 12 条反例自测（selftest.sh）
+npm test                                                          # 结构闸 + 校验器负例 + 27 条反例自测
 node scripts/check-reflection.js --instance ~/.openclaw/workspace # 行为闸：六问是真答过还是只抄了模板
 bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检：文件缺失或无可解析日期 → exit 1
 node scripts/lifecycle-suggest.js --instance ~/.openclaw/workspace # 分层建议（只建议）
@@ -244,12 +244,13 @@ node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json  # 评分�
 |---|---|---|
 | `npm test` | 本仓静态文件 | frontmatter 非法、缺层级定义、模板落后于规范 |
 | `check-reflection` | **实例**的落盘记录 | ④⑤⑥ 空答 / 只写占位符 / 只写问句 / 记录超过 N 天 |
-| `check_state.sh` | 实例 `SELF_STATE.md` | 文件缺失、日期不可解析 |
+| `check_state.sh` | 实例 `SELF_STATE.md` | 缺失/陈旧 `1` · 读不出日期 `2` |
 | `lifecycle-suggest` | 实例分层目录 + `usage.json` | 只出建议（晋升/降级/归档/蒸馏/拆分），**不动文件** |
 | `mc-level` | 近 N 天落盘记录 | 判 MC0–MC3；**无记录 = MC0 默认分支**（不是失败） |
 | `check-compliance` | 实例当日 memory | `2` 无数据 / `3` 未安装 —— 都不算通过 |
 | `sync-version` | `VERSION` | 三处版本不一致 → exit 1（`--write` 对齐） |
 | `caliber-check` | `scoring/caliber-v1.json` + 评分记录 | 口径没声明 → `1`；层集合不同还比 → `2`；缺层/量纲不符 → `3` |
+| `test/test-validators.test.js` | 模板闸 + 状态闸（含**变异测试**）| 删掉一问/落盘标记/阈值改成永不报警 → 必须红 |
 | `scripts/selftest.sh` | 上面各脚本 | **判据自己失效**：每个"必须红"的输入都得红，否则报警 |
 
 > 「13/13 PASS」曾经只证明文档里有这些字。现在 PASS 数只统计结构断言，存在性断言单列为 NOTE —— **NOTE 不证明机制存在**。
@@ -263,7 +264,7 @@ node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json  # 评分�
 
 判定标准不因写法而放宽：三组各要一条 ≥10 字、非占位符、非只有问句的答案，且记录带日期、在 `--days` 窗口内。
 
-`check_state.sh` 同样认两种实例格式：模板式（`| **最后更新** |` + `## 待办承诺`）与交接式（H1「本班刷新 …」/ `> **最后更新** … · **模型** …` / `## 当前真正在等的`）。取不到日期才 exit 1，取不到模型/待办只 WARN。
+`check_state.sh` 同样认两种实例格式：模板式（`| **最后更新** |` + `## 待办承诺`）与交接式（H1「本班刷新 …」/ `> **最后更新** … · **模型** …` / `## 当前真正在等的`）。文件缺失或陈旧 → exit 1；文件在但**读不出日期** → exit 2（判不了 ≠ 判绿）；缺模型/待办只 WARN。
 
 ## 文件结构
 

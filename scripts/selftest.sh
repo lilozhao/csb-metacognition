@@ -37,7 +37,7 @@ expect 1 "引号未闭合 → 红" node "$HERE/check-frontmatter.js" "$TMP/fm-ba
 # ---------- check_state ----------
 expect 1 "SELF_STATE 缺失 → 红" bash "$HERE/check_state.sh" "$TMP/nope"
 mkdir -p "$TMP/state-nodate"; printf '# 状态\n随便写点什么\n' > "$TMP/state-nodate/SELF_STATE.md"
-expect 1 "没有任何日期 → 红" bash "$HERE/check_state.sh" "$TMP/state-nodate"
+expect 2 "文件在但读不出日期 → exit 2（判不了≠判绿）" bash "$HERE/check_state.sh" "$TMP/state-nodate"
 
 mkdir -p "$TMP/state-tpl"; cp "$ROOT/templates/SELF_STATE.md" "$TMP/state-tpl/SELF_STATE.md"
 sed -i.bak "s/\[日期时间\]/$TODAY 10:00/; s/\[当前使用的模型\]/test\/model/" "$TMP/state-tpl/SELF_STATE.md"
