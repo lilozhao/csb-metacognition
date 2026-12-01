@@ -1,6 +1,6 @@
 {
   "name": "csb-metacognition",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "碳硅契元认知 — CSB Metacognition（层级模型 MC0–MC3 + 记忆分层 + 时间感知 + 迎合度自检）",
   "scripts": {
     "test": "node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js && bash scripts/selftest.sh",
@@ -12,7 +12,8 @@
     "suggest:layers": "node scripts/lifecycle-suggest.js",
     "level": "node scripts/mc-level.js",
     "version:check": "node scripts/sync-version.js",
-    "version:sync": "node scripts/sync-version.js --write"
+    "version:sync": "node scripts/sync-version.js --write",
+    "check:caliber": "node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json"
   },
   "keywords": [
     "csb",

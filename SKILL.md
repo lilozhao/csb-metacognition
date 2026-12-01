@@ -3,7 +3,7 @@ name: metacognition-skill
 description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'
 compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
-metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.3.0", "source": "carbon-silicon-bond" }
+metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.4.0", "source": "carbon-silicon-bond" }
 ---
 
 # Metacognition Skill - 元认知技能
@@ -308,7 +308,7 @@ node scripts/check-compliance.js --instance ~/.openclaw/workspace --write    # �
 
 ```
 metacognition-skill/
-├── SKILL.md                    # 本文件（v2.3.0）
+├── SKILL.md                    # 本文件（v2.4.0）
 ├── templates/
 │   ├── SELF_STATE.md           # 自我状态模板（含层级追踪）
 │   └── HEARTBEAT.md            # 心跳检查模板
@@ -319,6 +319,7 @@ metacognition-skill/
 │   ├── check-compliance.js     # 迎合度自检（实调 csb-compliance-degree）
 │   ├── lifecycle-suggest.js    # 记忆升降级建议（只建议，不动文件）
 │   ├── mc-level.js             # 元认知层级判定入口（MC0 有默认分支）
+│   ├── caliber-check.js        # 评分口径校验（均分必须先声明层集合/权重/判据版本）
 │   ├── sync-version.js         # 版本单一来源（VERSION → 各处）
 │   ├── check-template-sync.js  # 模板与规范同步校验
 │   └── selftest.sh             # 判据自测（每条都配"必须红"的反例）

@@ -1,0 +1,28 @@
+{
+  "recordVersion": "1.0.0",
+  "label": "2026-11-29 八层评审",
+  "scoredAt": "2026-11-29",
+  "caliberVersion": "1.0.0",
+  "source": "from-zhiwei/CSB八子系统代码评审报告1129-4.html（八层评分表）",
+  "layerSet": [
+    "a2a",
+    "aep",
+    "awakening-standard",
+    "charter",
+    "compliance-degree",
+    "memory",
+    "metacognition",
+    "security"
+  ],
+  "scores": {
+    "charter": { "score": 5.0, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 4, "p1": 5 },
+    "a2a": { "score": 4.5, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 3, "p1": 11 },
+    "memory": { "score": 6.0, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 1, "p1": 7 },
+    "security": { "score": 6.5, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 2, "p1": 9 },
+    "metacognition": { "score": 4.0, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 1, "p1": 3 },
+    "awakening-standard": { "score": 4.2, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 1, "p1": 13 },
+    "aep": { "score": 3.8, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 4, "p1": 16 },
+    "compliance-degree": { "score": 5.6, "unit": "0-10", "criterionVersion": "baseline-2026-11-29", "p0": 1, "p1": 5 }
+  },
+  "notes": "分数与 P0/P1 条数逐条取自报告原文，未换算、未四舍五入。"
+}

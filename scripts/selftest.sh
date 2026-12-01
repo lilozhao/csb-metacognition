@@ -110,6 +110,37 @@ expect 0 "sync --write 之后复核 → 绿" bash -c "node '$TMP/ver/scripts/syn
 # ---------- check-compliance ----------
 expect 3 "找不到 compliance 仓 → exit 3（不算通过）" node "$HERE/check-compliance.js" --instance "$TMP" --compliance-repo "$TMP/nope"
 
+# ---------- caliber-check ----------
+CAL="$ROOT/scoring/caliber-v1.json"
+SC="$ROOT/scoring/scores-2026-11-29.json"
+expect 0 "评分记录合规 → 出双轨分" node "$HERE/caliber-check.js" --caliber "$CAL" --scores "$SC"
+
+mkdir -p "$TMP/cal"
+python3 - "$CAL" "$SC" "$TMP/cal" <<'PYEOF'
+import json,sys
+cal=json.load(open(sys.argv[1],encoding='utf-8'))
+sc=json.load(open(sys.argv[2],encoding='utf-8'))
+# 缺声明
+a=dict(cal); a.pop('tiers')
+json.dump(a,open(sys.argv[3]+'/no-tiers.json','w',encoding='utf-8'),ensure_ascii=False)
+# 层集合不同
+b=json.loads(json.dumps(sc))
+b['layerSet']=b['layerSet']+['protocol']
+b['scores']['protocol']={'score':5.5,'unit':'0-10','criterionVersion':'x'}
+json.dump(b,open(sys.argv[3]+'/nine.json','w',encoding='utf-8'),ensure_ascii=False)
+# 缺一层
+c=json.loads(json.dumps(sc)); c['scores'].pop('aep')
+json.dump(c,open(sys.argv[3]+'/missing.json','w',encoding='utf-8'),ensure_ascii=False)
+# 量纲不符
+d=json.loads(json.dumps(sc)); d['scores']['aep']={'score':96.2,'unit':'0-100','criterionVersion':'x'}
+json.dump(d,open(sys.argv[3]+'/unit.json','w',encoding='utf-8'),ensure_ascii=False)
+PYEOF
+
+expect 1 "口径缺权重档 → 不算分" node "$HERE/caliber-check.js" --caliber "$TMP/cal/no-tiers.json" --scores "$SC"
+expect 3 "评分记录缺一层 → 不算分" node "$HERE/caliber-check.js" --caliber "$CAL" --scores "$TMP/cal/missing.json"
+expect 3 "量纲 0–100 混入 0–10 → 不算分" node "$HERE/caliber-check.js" --caliber "$CAL" --scores "$TMP/cal/unit.json"
+expect 2 "层集合不同 → 拒绝比较" node "$HERE/caliber-check.js" --caliber "$CAL" --scores "$SC" --compare "$TMP/cal/nine.json"
+
 echo
 echo "结果：$pass 通过 · $fail 失败"
 [ "$fail" -eq 0 ] || { echo "有断言未按预期——判据可能已失效，别急着当绿灯看。"; exit 1; }

@@ -1,0 +1,49 @@
+{
+  "$comment": "评分口径 v1 —— 机器可读的单一来源。改权重只改这里，checker 会自动重算；不要改脚本里的硬编码。",
+  "caliberVersion": "1.0.0",
+  "effectiveFrom": "2026-12-01",
+  "status": "draft-pending-signoff",
+  "signedBy": null,
+  "scale": { "min": 0, "max": 10, "step": 0.1, "unit": "层分（0–10，一位小数）" },
+  "rules": {
+    "requireLayerSet": true,
+    "requireWeights": true,
+    "requireCriterionVersion": true,
+    "requireUnitNormalization": true,
+    "dualTrack": ["equal", "weighted"],
+    "forbidCrossSetComparison": true,
+    "forbidCrossLayerRanking": true
+  },
+  "tiers": {
+    "A": { "weight": 3.0, "meaning": "承重层：失效时全系统观察失真", "layers": ["a2a", "security"] },
+    "B": { "weight": 2.0, "meaning": "能力层：决定系统能做什么、能不能判", "layers": ["memory", "aep"] },
+    "C": { "weight": 1.5, "meaning": "标准层：定义边界与门槛", "layers": ["charter", "awakening-standard"] },
+    "D": { "weight": 1.0, "meaning": "配套层：自我调节与计量", "layers": ["metacognition", "compliance-degree"] }
+  },
+  "layers": [
+    { "id": "a2a", "name": "通信层", "repo": "csb-a2a-aip", "tier": "A" },
+    { "id": "security", "name": "安全层", "repo": "csb-security", "tier": "A" },
+    { "id": "memory", "name": "记忆层", "repo": "csb-memory", "tier": "B" },
+    { "id": "aep", "name": "评测层", "repo": "csb-aep", "tier": "B" },
+    { "id": "charter", "name": "宪章层", "repo": "csb-charter", "tier": "C" },
+    { "id": "awakening-standard", "name": "苏醒层", "repo": "csb-awakening-standard", "tier": "C" },
+    { "id": "metacognition", "name": "元认知层", "repo": "csb-metacognition", "tier": "D" },
+    { "id": "compliance-degree", "name": "迎合度层", "repo": "csb-compliance-degree", "tier": "D" }
+  ],
+  "normalization": {
+    "rule": "每层先在自己的判据体系内归一到 0–10 再进均分；0–10 与 0–100 不得直接相加或平均",
+    "notes": [
+      "层分不是该层内部所有指标的算术平均，而是按该层判据版本算出的单一层分",
+      "任何原始量纲（0–100 白盒分、0–1 比例、条数）必须换算后再进层分，换算公式写进 criterion",
+      "缺少归一规则时，该层分数记为 unknown，不参与均分"
+    ]
+  },
+  "comparability": {
+    "rule": "层集合（id 集合）不同 → 两个均分不可并列比较，只能各自陈述",
+    "hashOf": "layers[].id 排序后 join(',') 的 sha256 前 12 位",
+    "alsoIncomparableIf": [
+      "任一层的 criterionVersion 变化且未重跑该层",
+      "任一层分数缺失（unknown）仍被算进均分"
+    ]
+  }
+}

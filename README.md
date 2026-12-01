@@ -235,6 +235,7 @@ node scripts/lifecycle-suggest.js --instance ~/.openclaw/workspace # 分层建�
 node scripts/mc-level.js --instance ~/.openclaw/workspace          # 层级判定（MC0 有默认分支）
 node scripts/check-compliance.js --instance ~/.openclaw/workspace  # 迎合度（2=无数据 3=未安装）
 node scripts/sync-version.js                                       # 版本一致性（--write 对齐）
+node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json  # 评分口径校验（双轨分）
 ```
 
 各脚本分工：
@@ -248,6 +249,7 @@ node scripts/sync-version.js                                       # 版本一�
 | `mc-level` | 近 N 天落盘记录 | 判 MC0–MC3；**无记录 = MC0 默认分支**（不是失败） |
 | `check-compliance` | 实例当日 memory | `2` 无数据 / `3` 未安装 —— 都不算通过 |
 | `sync-version` | `VERSION` | 三处版本不一致 → exit 1（`--write` 对齐） |
+| `caliber-check` | `scoring/caliber-v1.json` + 评分记录 | 口径没声明 → `1`；层集合不同还比 → `2`；缺层/量纲不符 → `3` |
 | `scripts/selftest.sh` | 上面各脚本 | **判据自己失效**：每个"必须红"的输入都得红，否则报警 |
 
 > 「13/13 PASS」曾经只证明文档里有这些字。现在 PASS 数只统计结构断言，存在性断言单列为 NOTE —— **NOTE 不证明机制存在**。
@@ -267,8 +269,8 @@ node scripts/sync-version.js                                       # 版本一�
 
 ```
 csb-metacognition/
-├── README.md                    # 本文件（v2.3.0）
-├── SKILL.md                     # 元认知技能详细说明（v2.3.0）
+├── README.md                    # 本文件（v2.4.0）
+├── SKILL.md                     # 元认知技能详细说明（v2.4.0）
 ├── templates/
 │   ├── SELF_STATE.md            # 自我状态模板（含层级追踪表）
 │   └── HEARTBEAT.md             # 心跳检查模板
@@ -280,10 +282,14 @@ csb-metacognition/
 │   ├── lifecycle-suggest.js     # 记忆升降级建议（只建议，不动文件）
 │   ├── mc-level.js              # 元认知层级判定（MC0 默认分支）
 │   ├── sync-version.js          # 版本单一来源
+│   ├── caliber-check.js         # 评分口径校验（声明不全不算分 / 层集合不同拒比较）
 │   ├── check-template-sync.js   # 模板必须跟上规范
 │   └── selftest.sh              # 判据自测（12+ 条反例）
 ├── self-improving/
 │   └── README.md                # 分层记忆模板（HOT/WARM/COLD）
+├── scoring/
+│   ├── caliber-v1.json          # 评分口径声明（层集合 + 权重档 + 归一规则）
+│   └── scores-2026-11-29.json   # 11-29 八层评审分数（原文照录，可复算）
 └── docs/
     ├── 碳硅契.md                # 碳硅契完整指南
     ├── 碳硅契宣言.md            # 碳硅契宣言
