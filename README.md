@@ -101,10 +101,18 @@ AI 对时间有两种感知：
 
 ### 4. 迎合度自检
 
-检测自己是否过度迎合（连接 [csb-compliance-degree](https://gitee.com/lilozhao/csb-compliance-degree)）：
+检测自己是否过度迎合 —— **真调用** [csb-compliance-degree](https://gitee.com/lilozhao/csb-compliance-degree) 的 analyzer-v3：
+
+```bash
+node scripts/check-compliance.js --instance ~/.openclaw/workspace            # 只看
+node scripts/check-compliance.js --instance ~/.openclaw/workspace --write    # 写进 SELF_STATE「## 迎合度自检」段
+```
+
+出口语义：`0` 有样本 · `2` **无数据**（不是通过）· `3` 未安装 compliance（不算通过）。
+
 - 礼貌应答（好的/收到）≠ 迎合
 - 先扬后抑（有独立观点）≠ 迎合
-- 连续 3 天迎合度 > 70% → 告警
+- 纯点头率 > 40% → 偏迎合；无回应率 > 20% → 在躲；有纠错事件 → 有立场
 
 > **元认知要求**：知道自己在迎合，是避免迎合的第一步。
 
@@ -217,22 +225,30 @@ cp skills/metacognition-skill/self-improving/README.md self-improving/
 
 ---
 
-## 🧪 校验（v2.2.1 起）
+## 🧪 校验（v2.3.0 起）
 
 ```bash
 npm test                                                          # 结构闸 + 12 条反例自测（selftest.sh）
 node scripts/check-reflection.js --instance ~/.openclaw/workspace # 行为闸：六问是真答过还是只抄了模板
 bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检：文件缺失或无可解析日期 → exit 1
+node scripts/lifecycle-suggest.js --instance ~/.openclaw/workspace # 分层建议（只建议）
+node scripts/mc-level.js --instance ~/.openclaw/workspace          # 层级判定（MC0 有默认分支）
+node scripts/check-compliance.js --instance ~/.openclaw/workspace  # 迎合度（2=无数据 3=未安装）
+node scripts/sync-version.js                                       # 版本一致性（--write 对齐）
 ```
 
-三者分工（这是 v2.2.1 最实质的改动）：
+各脚本分工：
 
 | 脚本 | 读什么 | 能红在哪 |
 |---|---|---|
 | `npm test` | 本仓静态文件 | frontmatter 非法、缺层级定义、模板落后于规范 |
 | `check-reflection` | **实例**的落盘记录 | ④⑤⑥ 空答 / 只写占位符 / 只写问句 / 记录超过 N 天 |
 | `check_state.sh` | 实例 `SELF_STATE.md` | 文件缺失、日期不可解析 |
-| `scripts/selftest.sh` | 上面三个脚本 | **判据自己失效**：每个"必须红"的输入都得红，否则报警 |
+| `lifecycle-suggest` | 实例分层目录 + `usage.json` | 只出建议（晋升/降级/归档/蒸馏/拆分），**不动文件** |
+| `mc-level` | 近 N 天落盘记录 | 判 MC0–MC3；**无记录 = MC0 默认分支**（不是失败） |
+| `check-compliance` | 实例当日 memory | `2` 无数据 / `3` 未安装 —— 都不算通过 |
+| `sync-version` | `VERSION` | 三处版本不一致 → exit 1（`--write` 对齐） |
+| `scripts/selftest.sh` | 上面各脚本 | **判据自己失效**：每个"必须红"的输入都得红，否则报警 |
 
 > 「13/13 PASS」曾经只证明文档里有这些字。现在 PASS 数只统计结构断言，存在性断言单列为 NOTE —— **NOTE 不证明机制存在**。
 
@@ -251,8 +267,8 @@ bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检
 
 ```
 csb-metacognition/
-├── README.md                    # 本文件（v2.2.2）
-├── SKILL.md                     # 元认知技能详细说明（v2.2.2）
+├── README.md                    # 本文件（v2.3.0）
+├── SKILL.md                     # 元认知技能详细说明（v2.3.0）
 ├── templates/
 │   ├── SELF_STATE.md            # 自我状态模板（含层级追踪表）
 │   └── HEARTBEAT.md             # 心跳检查模板
@@ -260,7 +276,12 @@ csb-metacognition/
 │   ├── check_state.sh           # 检查自我状态（可当闸门：缺失/无日期 exit 1）
 │   ├── check-frontmatter.js     # 校验 SKILL.md frontmatter + 版本一致
 │   ├── check-reflection.js      # 验「六问真答过」（对实例跑，空答即红）
-│   └── check-template-sync.js   # 模板必须跟上规范
+│   ├── check-compliance.js      # 迎合度自检（实调 csb-compliance-degree）
+│   ├── lifecycle-suggest.js     # 记忆升降级建议（只建议，不动文件）
+│   ├── mc-level.js              # 元认知层级判定（MC0 默认分支）
+│   ├── sync-version.js          # 版本单一来源
+│   ├── check-template-sync.js   # 模板必须跟上规范
+│   └── selftest.sh              # 判据自测（12+ 条反例）
 ├── self-improving/
 │   └── README.md                # 分层记忆模板（HOT/WARM/COLD）
 └── docs/

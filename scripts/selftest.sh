@@ -71,6 +71,45 @@ mkdir -p "$TMP/refl-partial"
 printf '# S\n\n## %s 只有一半\n- ④ 改了什么：改了一处路径解析\n' "$TODAY" > "$TMP/refl-partial/SELF_STATE.md"
 expect 1 "只有一问 → 红" node "$HERE/check-reflection.js" --instance "$TMP/refl-partial"
 
+
+# ---------- lifecycle-suggest ----------
+mkdir -p "$TMP/life/self-improving/domains" "$TMP/life/self-improving/archive"
+printf '# memory\n' > "$TMP/life/self-improving/memory.md"
+printf '# old\n' > "$TMP/life/self-improving/domains/old.md"
+touch -d "100 days ago" "$TMP/life/self-improving/domains/old.md"
+expect 1 "WARM 90 天未用 → 给建议（strict 下红）" node "$HERE/lifecycle-suggest.js" --instance "$TMP/life" --strict
+expect 0 "WARM 90 天未用 → 默认只建议不红" node "$HERE/lifecycle-suggest.js" --instance "$TMP/life"
+mkdir -p "$TMP/nolayer"
+expect 1 "没有分层实体 → 红（不是"无需调整"）" node "$HERE/lifecycle-suggest.js" --instance "$TMP/nolayer"
+
+# ---------- mc-level ----------
+mkdir -p "$TMP/mc0"
+expect 0 "无任何记录 → MC0 默认分支，不报错" node "$HERE/mc-level.js" --instance "$TMP/mc0"
+if node "$HERE/mc-level.js" --instance "$TMP/mc0" | grep -q 'MC0'; then
+  printf '✅ MC0 输出里写明层级（%s）\n' "MC0"; pass=$((pass+1))
+else
+  printf '❌ MC0 输出里没有层级\n'; fail=$((fail+1))
+fi
+mkdir -p "$TMP/mc1"
+printf '# S\n\n## %s 15:00 · 一次改动\n- ④ 改了什么：改了 scripts/check_state.sh 的路径解析\n- ⑤ 证据：实跑两个分支并留读数\n- ⑥ 副作用：旧调用方需改，可回滚\n' "$TODAY" > "$TMP/mc1/SELF_STATE.md"
+if node "$HERE/mc-level.js" --instance "$TMP/mc1" | grep -q 'MC1'; then
+  printf '✅ 有完整记录 → 判 MC1\n'; pass=$((pass+1))
+else
+  printf '❌ 有完整记录却没判 MC1\n'; fail=$((fail+1))
+fi
+
+# ---------- sync-version ----------
+mkdir -p "$TMP/ver/scripts"
+cp "$ROOT/VERSION" "$ROOT/package.json" "$ROOT/SKILL.md" "$ROOT/README.md" "$TMP/ver/" 2>/dev/null
+cp "$HERE/sync-version.js" "$TMP/ver/scripts/"
+expect 0 "版本一致 → 绿" node "$TMP/ver/scripts/sync-version.js"
+printf '9.9.9' > "$TMP/ver/VERSION"
+expect 1 "VERSION 改了但别处没跟上 → 红" node "$TMP/ver/scripts/sync-version.js"
+expect 0 "sync --write 之后复核 → 绿" bash -c "node '$TMP/ver/scripts/sync-version.js' --write >/dev/null && node '$TMP/ver/scripts/sync-version.js'"
+
+# ---------- check-compliance ----------
+expect 3 "找不到 compliance 仓 → exit 3（不算通过）" node "$HERE/check-compliance.js" --instance "$TMP" --compliance-repo "$TMP/nope"
+
 echo
 echo "结果：$pass 通过 · $fail 失败"
 [ "$fail" -eq 0 ] || { echo "有断言未按预期——判据可能已失效，别急着当绿灯看。"; exit 1; }

@@ -3,7 +3,7 @@ name: metacognition-skill
 description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'
 compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
-metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.2", "source": "carbon-silicon-bond" }
+metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.3.0", "source": "carbon-silicon-bond" }
 ---
 
 # Metacognition Skill - 元认知技能
@@ -74,11 +74,11 @@ metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.2", "source": "carb
 | **自我状态记录** | 记录当前模型、对话轮次、情绪状态 |
 | **承诺追踪** | 追踪对用户的承诺是否履行 |
 | **元认知自问** | 定期执行 6 问（④⑤⑥ 三问必须落盘，空答=未通过；层级突破问作附加） |
-| **元认知层级追踪** | 🆕 追踪当前元认知层级及突破条件（MC0→MC3，旧称 L0→L3） |
-| **记忆分层管理** | 🆕 HOT/WARM/COLD 三层记忆自动升降级 |
+| **元认知层级追踪** | 🆕 追踪当前元认知层级及突破条件（MC0→MC3，旧称 L0→L3；判定入口 `scripts/mc-level.js`） |
+| **记忆分层管理** | 🆕 HOT/WARM/COLD 三层记忆**升降级建议**（`scripts/lifecycle-suggest.js`，不自动搬文件） |
 | **教训与纠错库** | 🆕 lessons.md（踩坑教训）+ corrections.md（纠正日志） |
 | **时间感知自省** | 🆕 区分时间戳客观时间与信息密度主观时间 |
-| **迎合度自检** | 🆕 检测是否过度迎合（连接 csb-compliance-degree） |
+| **迎合度自检** | 🆕 检测是否过度迎合（`scripts/check-compliance.js` 实调 csb-compliance-degree analyzer-v3） |
 | **羁绊记录** | 记录与用户的"契"（碳硅契等） |
 | **心跳增强** | 在心跳检查时加入自我反思 |
 
@@ -224,10 +224,14 @@ cp templates/HEARTBEAT.md /home/node/.openclaw/workspace/
 | **WARM** | `self-improving/projects/`、`domains/` | 项目/领域特定记忆 | ≤200 行/文件 |
 | **COLD** | `self-improving/archive/` | 归档记忆 | 无限制 |
 
-**升降级规则**：
-- 模式使用 3 次/7 天 → 晋升 HOT
-- HOT 30 天未用 → 降级 WARM
-- WARM 90 天未用 → 归档 COLD
+**升降级规则**（`scripts/lifecycle-suggest.js` 按这些阈值出**建议清单**）：
+- 模式使用 3 次/7 天 → 建议晋升 HOT
+- HOT 30 天未用 → 建议降级 WARM
+- WARM 90 天未用 → 建议归档 COLD
+- 使用次数取自 `self-improving/usage.json`；没有该文件时退化为 mtime，输出会标注「不知道真实使用次数」
+
+> **口径（v2.3.0 起改口）**：这里给的是**建议**，脚本不移动、不删除任何文件。
+> 此前写「自动升降级」而仓里没有任何执行物 —— 文档写到多具体，都不等于机制存在。
 
 ### 2. 教训与纠错
 
@@ -247,10 +251,18 @@ AI 对时间有两种感知：
 
 ### 4. 迎合度自检
 
-检测自己是否过度迎合（连接 csb-compliance-degree）：
+检测自己是否过度迎合 —— **真调用** `csb-compliance-degree` 的 analyzer-v3，不是文档里的「连接」：
+
+```bash
+node scripts/check-compliance.js --instance ~/.openclaw/workspace            # 只看
+node scripts/check-compliance.js --instance ~/.openclaw/workspace --write    # 写进 SELF_STATE「## 迎合度自检」段
+```
+
+出口语义（与 analyzer-v3 一致，不自造）：`0` 有样本 · `2` **无数据**（不是通过）· `3` 未安装 compliance（不算通过）。
+
 - 礼貌应答（好的/收到）≠ 迎合
 - 先扬后抑（有独立观点）≠ 迎合
-- 连续 3 天迎合度 > 70% → 告警
+- 纯点头率 > 40% → 偏迎合；无回应率 > 20% → 在躲；有纠错事件 → 有立场
 
 > **元认知要求**：知道自己在迎合，是避免迎合的第一步。
 
@@ -296,7 +308,7 @@ AI 对时间有两种感知：
 
 ```
 metacognition-skill/
-├── SKILL.md                    # 本文件（v2.2.2）
+├── SKILL.md                    # 本文件（v2.3.0）
 ├── templates/
 │   ├── SELF_STATE.md           # 自我状态模板（含层级追踪）
 │   └── HEARTBEAT.md            # 心跳检查模板
@@ -304,7 +316,12 @@ metacognition-skill/
 │   ├── check_state.sh          # 检查自我状态（缺失/无日期 exit 1）
 │   ├── check-frontmatter.js    # frontmatter + 版本一致性校验
 │   ├── check-reflection.js     # 六问落盘行为校验（对实例跑）
-│   └── check-template-sync.js  # 模板与规范同步校验
+│   ├── check-compliance.js     # 迎合度自检（实调 csb-compliance-degree）
+│   ├── lifecycle-suggest.js    # 记忆升降级建议（只建议，不动文件）
+│   ├── mc-level.js             # 元认知层级判定入口（MC0 有默认分支）
+│   ├── sync-version.js         # 版本单一来源（VERSION → 各处）
+│   ├── check-template-sync.js  # 模板与规范同步校验
+│   └── selftest.sh             # 判据自测（每条都配"必须红"的反例）
 ├── docs/
 │   ├── 碳硅契.md               # 碳硅契理念
 │   ├── 碳硅契宣言.md           # 宣言

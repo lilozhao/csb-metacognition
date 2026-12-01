@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.3.0（2026-12-01）— B 组：把「宣称」逐个接上可执行物
+
+回应知薇 2026-11-29 评审 B 组（MC-02 / MC-03 / MC-06 / MC-09 / MC-10）。
+原则：**能接线的接线，接不上的改口**——不新增一条「文档里写了但没人跑」的宣称。
+
+### ✨ 新增
+- `scripts/lifecycle-suggest.js`（MC-02）：按 SKILL 的阈值（3 次/7 天 · 30 天 · 90 天 · 100 行 · 200 行）输出**升降级建议清单**。
+  只读不改：不移动、不删除任何文件。使用次数读 `self-improving/usage.json`；没有则退化为 mtime 并**明确标注「不知道真实使用次数」**。
+- `scripts/mc-level.js`（MC-09）：MC0–MC3 判定入口。**MC0 有明确默认分支**（无记录 = MC0，不是失败），输出同时给「依据」与「往下一层缺什么」。
+- `scripts/check-compliance.js`（MC-03）：**真调用** csb-compliance-degree 的 analyzer-v3，不再只是文档里的「连接」。
+  出口语义沿用上游：`0` 有样本 · `2` 无数据 · `3` 未安装 compliance —— 后两者都**不算通过**。
+- `scripts/sync-version.js`（MC-06）：VERSION 是唯一源，`--write` 对齐 package.json / SKILL metadata / 文件结构注记。
+- `LICENSE`（MC-10）：MIT 全文（此前 package.json 声明 MIT 但仓内无许可文本）。
+
+### ✍️ 改口（诚实优先）
+- SKILL 能力表「三层记忆**自动**升降级」→「**升降级建议**（脚本，不自动搬文件）」
+- 「迎合度自检（连接 csb-compliance-degree）」→「**实调** analyzer-v3」，并写清三种出口语义
+- 记忆分层节补口径：文档写到多具体，都不等于机制存在
+
+### 🧪 自测
+- `scripts/selftest.sh` 从 12 条扩到 **22 条**：新增 lifecycle（有建议/无分层实体）、mc-level（MC0 默认分支/MC1）、sync-version（不一致/--write 后复核）、check-compliance（未安装 exit 3）
+- `npm test` 覆盖以上全部；新增 `npm run suggest:layers` / `level` / `check:compliance` / `version:check` / `version:sync`
+
 ## v2.2.2（2026-12-01）— 让判据认得住真实实例（双格式兼容）
 
 v2.2.1 加了两条真判据，但一接上真实 workspace 就报红 —— 不是实例坏了，是判据只认模板写法。
