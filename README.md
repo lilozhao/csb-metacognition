@@ -217,17 +217,38 @@ cp skills/metacognition-skill/self-improving/README.md self-improving/
 
 ---
 
+## 🧪 校验（v2.2.1 起）
+
+```bash
+npm test                                                          # 结构闸：frontmatter + 层级/机制 + 模板同步
+node scripts/check-reflection.js --instance ~/.openclaw/workspace # 行为闸：六问是真答过还是只抄了模板
+bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检：文件缺失或无可解析日期 → exit 1
+```
+
+三者分工（这是 v2.2.1 最实质的改动）：
+
+| 脚本 | 读什么 | 能红在哪 |
+|---|---|---|
+| `npm test` | 本仓静态文件 | frontmatter 非法、缺层级定义、模板落后于规范 |
+| `check-reflection` | **实例**的落盘记录 | ④⑤⑥ 空答 / 只写占位符 / 只写问句 / 记录超过 N 天 |
+| `check_state.sh` | 实例 `SELF_STATE.md` | 文件缺失、日期不可解析 |
+
+> 「13/13 PASS」曾经只证明文档里有这些字。现在 PASS 数只统计结构断言，存在性断言单列为 NOTE —— **NOTE 不证明机制存在**。
+
 ## 文件结构
 
 ```
 csb-metacognition/
-├── README.md                    # 本文件（v2.0）
-├── SKILL.md                     # 元认知技能详细说明（v2.0）
+├── README.md                    # 本文件（v2.2.1）
+├── SKILL.md                     # 元认知技能详细说明（v2.2.1）
 ├── templates/
 │   ├── SELF_STATE.md            # 自我状态模板（含层级追踪表）
 │   └── HEARTBEAT.md             # 心跳检查模板
 ├── scripts/
-│   └── check_state.sh           # 检查自我状态
+│   ├── check_state.sh           # 检查自我状态（可当闸门：缺失/无日期 exit 1）
+│   ├── check-frontmatter.js     # 校验 SKILL.md frontmatter + 版本一致
+│   ├── check-reflection.js      # 验「六问真答过」（对实例跑，空答即红）
+│   └── check-template-sync.js   # 模板必须跟上规范
 ├── self-improving/
 │   └── README.md                # 分层记忆模板（HOT/WARM/COLD）
 └── docs/

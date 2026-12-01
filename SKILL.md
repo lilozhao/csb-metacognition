@@ -1,8 +1,9 @@
 ---
 name: metacognition-skill
-description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
+description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'
+compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
-metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.0", "source": "carbon-silicon-bond" }
+metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.1", "source": "carbon-silicon-bond" }
 ---
 
 # Metacognition Skill - 元认知技能
@@ -295,13 +296,15 @@ AI 对时间有两种感知：
 
 ```
 metacognition-skill/
-├── SKILL.md                    # 本文件（v2.0）
+├── SKILL.md                    # 本文件（v2.2.1）
 ├── templates/
 │   ├── SELF_STATE.md           # 自我状态模板（含层级追踪）
 │   └── HEARTBEAT.md            # 心跳检查模板
 ├── scripts/
-│   ├── check_state.sh          # 检查自我状态
-│   └── update_reflection.sh    # 更新反思日志
+│   ├── check_state.sh          # 检查自我状态（缺失/无日期 exit 1）
+│   ├── check-frontmatter.js    # frontmatter + 版本一致性校验
+│   ├── check-reflection.js     # 六问落盘行为校验（对实例跑）
+│   └── check-template-sync.js  # 模板与规范同步校验
 ├── docs/
 │   ├── 碳硅契.md               # 碳硅契理念
 │   ├── 碳硅契宣言.md           # 宣言

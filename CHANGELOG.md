@@ -1,5 +1,26 @@
 # Changelog
 
+## v2.2.1（2026-12-01）— 把「条款」变成「会报红的判据」
+
+回应知薇《csb-metacognition 详细评审报告》（2026-11-29）MC-01 / MC-04 / MC-05 / MC-08 / MC-11。
+
+### 🐛 修复
+- **MC-01（P0）frontmatter 非法 YAML**：`description` 单引号未闭合，`compatibility:` 被拼进同一行 → pyyaml `ParserError`，严格解析器下 Skill 装不上。现拆为独立一行，实测 `yaml.safe_load` 通过且 `compatibility` 成为独立键
+- **MC-05 / MC-11 `check_state.sh`**：`WORKSPACE` 改为参数化（`$1` > `$OPENCLAW_WORKSPACE` > `$HOME/.openclaw/workspace`）；不再 `grep 中文标题 | head -1` 抓无关行，改为「表格行 / `模型:` 行」+ 标题到下一标题的区间解析；文件缺失或无法解析日期 → **exit 1**；修复提示改指本仓真实路径 `templates/`
+- **MC-06 部分**：文件树里不存在的 `update_reflection.sh` 已删除；正文版本号 `v2.0` → `v2.2.1`
+
+### ✨ 新增：两条真判据
+- `scripts/check-frontmatter.js`（零依赖）：校验 frontmatter 语法形态（键行、引号闭合、键不粘连）+ 三处版本一致（VERSION / package.json / metadata.version）。坏即 exit 1
+- `scripts/check-reflection.js`（行为判据，对**实例**跑）：扫 `SELF_STATE.md` / `corrections.md` / `lessons.md` 里的 ④⑤⑥ 记录，要求三问答案非空（≥10 字、非占位符、非只有问句）且日期在 `--days` 窗口内；不满足 exit 1
+
+### 🔧 校验器口径修正（MC-04 / MC-09）
+- `evomap-validate.js`：5 条 `existsSync` 断言降级为 **NOTE，不计入 PASS 数**（git clone 完恒真，等于用 ls 当验证）；文件真缺失时仍是 FAIL
+- 补 **MC0 层级断言**（此前只断言 MC1/MC2/MC3，宣称四层却只校验三层）
+- 输出改为 `N PASS · N NOTE · N FAIL`，并在结尾注明「NOTE 不证明机制存在，验行为请跑 check-reflection」
+
+### 🧪 新增 CI 入口（MC-08）
+- `npm test` = frontmatter + 结构 + 模板同步；`scripts = {}` 的历史结束
+
 ## v2.2.0（2026-10-21）— 6 问 + 双层映射（Harness² 对照 P1）
 
 ### ✨ 变更（SKILL.md 元认知自问）

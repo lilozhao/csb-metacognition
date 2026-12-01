@@ -1,8 +1,20 @@
 {
   "name": "csb-metacognition",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "碳硅契元认知 — CSB Metacognition（层级模型 MC0–MC3 + 记忆分层 + 时间感知 + 迎合度自检）",
-  "scripts": {},
-  "keywords": ["csb", "metacognition", "agent", "carbon-silicon-bond", "碳硅契", "元认知"],
+  "scripts": {
+    "test": "node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js",
+    "check:frontmatter": "node scripts/check-frontmatter.js",
+    "check:state": "bash scripts/check_state.sh",
+    "check:reflection": "node scripts/check-reflection.js"
+  },
+  "keywords": [
+    "csb",
+    "metacognition",
+    "agent",
+    "carbon-silicon-bond",
+    "碳硅契",
+    "元认知"
+  ],
   "license": "MIT"
 }
