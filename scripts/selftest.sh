@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# selftest.sh — 为三个校验器留下"能红的反例"
+#
+# 为什么要有它（知薇 2026-11-29 评审 MC-04 / MC-08）：
+#   之前 13 条断言全是 includes + existsSync，绿不证明任何机制存在。
+#   新增的判据如果没人跑反例，下一个人改动时同样无法判断它是否还有效。
+#   本脚本只做一件事：每个判据都给一个"必须红"的输入，和一个"必须绿"的输入。
+#
+# 跑法：bash scripts/selftest.sh     （exit 0 = 全部符合预期）
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+TODAY="$(date +%F)"
+[ -n "${TODAY:-}" ] || TODAY="2026-12-01"
+
+pass=0; fail=0
+expect() { # expect <期望退出码> <说明> <命令...>
+  local want="$1" msg="$2"; shift 2
+  "$@" >/dev/null 2>&1
+  local got=$?
+  if [ "$got" -eq "$want" ]; then
+    printf '✅ %s（exit %s）\n' "$msg" "$got"; pass=$((pass+1))
+  else
+    printf '❌ %s —— 期望 exit %s，实际 %s\n' "$msg" "$want" "$got"; fail=$((fail+1))
+  fi
+}
+
+# ---------- check-frontmatter ----------
+expect 0 "本仓 SKILL.md 合法" node "$HERE/check-frontmatter.js"
+mkdir -p "$TMP/fm-bad"
+printf -- '---\nname: x\ndescription: '"'"'未闭合的引号'"'"'compatibility: OpenClaw\n---\n# x\n' > "$TMP/fm-bad/SKILL.md"
+expect 1 "引号未闭合 → 红" node "$HERE/check-frontmatter.js" "$TMP/fm-bad/SKILL.md"
+
+# ---------- check_state ----------
+expect 1 "SELF_STATE 缺失 → 红" bash "$HERE/check_state.sh" "$TMP/nope"
+mkdir -p "$TMP/state-nodate"; printf '# 状态\n随便写点什么\n' > "$TMP/state-nodate/SELF_STATE.md"
+expect 1 "没有任何日期 → 红" bash "$HERE/check_state.sh" "$TMP/state-nodate"
+
+mkdir -p "$TMP/state-tpl"; cp "$ROOT/templates/SELF_STATE.md" "$TMP/state-tpl/SELF_STATE.md"
+sed -i.bak "s/\[日期时间\]/$TODAY 10:00/; s/\[当前使用的模型\]/test\/model/" "$TMP/state-tpl/SELF_STATE.md"
+expect 0 "模板式实例 → 绿" bash "$HERE/check_state.sh" "$TMP/state-tpl"
+
+mkdir -p "$TMP/state-handoff"
+printf '# 会话交接 · SELF_STATE（本班刷新 %s 09:4x）\n\n## 当前真正在等的\n\n1. 某件事\n' "$TODAY" > "$TMP/state-handoff/SELF_STATE.md"
+expect 0 "交接式实例（无元数据行）→ 绿" bash "$HERE/check_state.sh" "$TMP/state-handoff"
+
+# ---------- check-reflection ----------
+mkdir -p "$TMP/refl-tpl"; cp "$ROOT/templates/SELF_STATE.md" "$TMP/refl-tpl/SELF_STATE.md"
+expect 1 "照抄模板（占位符）→ 红" node "$HERE/check-reflection.js" --instance "$TMP/refl-tpl"
+
+mkdir -p "$TMP/refl-stale"
+printf '# S\n\n## 2026-01-01 旧记录\n- ④ 改了什么：改了某个脚本的路径解析逻辑\n- ⑤ 证据：实跑通过并留了读数与回滚点\n- ⑥ 副作用：无，可回滚到上一提交\n' > "$TMP/refl-stale/SELF_STATE.md"
+expect 1 "记录过期 → 红" node "$HERE/check-reflection.js" --instance "$TMP/refl-stale" --days 7
+
+mkdir -p "$TMP/refl-marker"
+printf '# S\n\n## %s 标记式\n- ④ 改了什么：改了 scripts/check_state.sh 第 4 行路径参数化\n- ⑤ 证据：实跑 exit 0，缺失分支 exit 1\n- ⑥ 副作用：旧调用方需改，回滚点 git revert\n' "$TODAY" > "$TMP/refl-marker/SELF_STATE.md"
+expect 0 "标记式完整记录 → 绿" node "$HERE/check-reflection.js" --instance "$TMP/refl-marker"
+
+mkdir -p "$TMP/refl-alias/self-improving"
+printf '# S\n\n## %s 15:4x · 别名式\n\n- **修法**：把路径从硬编码改成参数化并补上退出码语义\n- **diff 证据**：`scripts/check_state.sh:4` + commit abc1234，实跑两个分支\n- **附带教训**：硬编码路径在换平台时不会报错，只会静默读错文件\n' "$TODAY" > "$TMP/refl-alias/self-improving/corrections.md"
+expect 0 "别名式完整记录 → 绿" node "$HERE/check-reflection.js" --instance "$TMP/refl-alias"
+
+mkdir -p "$TMP/refl-mixed/self-improving"
+printf '# S\n\n## %s 混合式\n\n- **修法**：把三处硬编码统一改成从环境变量读取\n- ⑤ 证据：实跑三个分支，输出贴在第 3 段注释里\n- **副作用**：若环境变量缺失会直接退出，需要调用方补默认值\n' "$TODAY" > "$TMP/refl-mixed/self-improving/corrections.md"
+expect 0 "标记式与别名式混用 → 绿" node "$HERE/check-reflection.js" --instance "$TMP/refl-mixed"
+
+mkdir -p "$TMP/refl-partial"
+printf '# S\n\n## %s 只有一半\n- ④ 改了什么：改了一处路径解析\n' "$TODAY" > "$TMP/refl-partial/SELF_STATE.md"
+expect 1 "只有一问 → 红" node "$HERE/check-reflection.js" --instance "$TMP/refl-partial"
+
+echo
+echo "结果：$pass 通过 · $fail 失败"
+[ "$fail" -eq 0 ] || { echo "有断言未按预期——判据可能已失效，别急着当绿灯看。"; exit 1; }

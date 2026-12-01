@@ -1,12 +1,13 @@
 {
   "name": "csb-metacognition",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "碳硅契元认知 — CSB Metacognition（层级模型 MC0–MC3 + 记忆分层 + 时间感知 + 迎合度自检）",
   "scripts": {
-    "test": "node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js",
+    "test": "node scripts/check-frontmatter.js && node evomap-validate.js && node scripts/check-template-sync.js && bash scripts/selftest.sh",
     "check:frontmatter": "node scripts/check-frontmatter.js",
     "check:state": "bash scripts/check_state.sh",
-    "check:reflection": "node scripts/check-reflection.js"
+    "check:reflection": "node scripts/check-reflection.js",
+    "test:instance": "node scripts/check-reflection.js --instance ."
   },
   "keywords": [
     "csb",

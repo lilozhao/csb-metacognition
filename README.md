@@ -220,7 +220,7 @@ cp skills/metacognition-skill/self-improving/README.md self-improving/
 ## 🧪 校验（v2.2.1 起）
 
 ```bash
-npm test                                                          # 结构闸：frontmatter + 层级/机制 + 模板同步
+npm test                                                          # 结构闸 + 12 条反例自测（selftest.sh）
 node scripts/check-reflection.js --instance ~/.openclaw/workspace # 行为闸：六问是真答过还是只抄了模板
 bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检：文件缺失或无可解析日期 → exit 1
 ```
@@ -232,15 +232,27 @@ bash scripts/check_state.sh ~/.openclaw/workspace                 # 状态巡检
 | `npm test` | 本仓静态文件 | frontmatter 非法、缺层级定义、模板落后于规范 |
 | `check-reflection` | **实例**的落盘记录 | ④⑤⑥ 空答 / 只写占位符 / 只写问句 / 记录超过 N 天 |
 | `check_state.sh` | 实例 `SELF_STATE.md` | 文件缺失、日期不可解析 |
+| `scripts/selftest.sh` | 上面三个脚本 | **判据自己失效**：每个"必须红"的输入都得红，否则报警 |
 
 > 「13/13 PASS」曾经只证明文档里有这些字。现在 PASS 数只统计结构断言，存在性断言单列为 NOTE —— **NOTE 不证明机制存在**。
+
+`check-reflection` 认两种落盘写法（同一文件里可混用）：
+
+| 写法 | 形式 | 对应 |
+|---|---|---|
+| 标记式 | 直接写 `④ 改了什么` / `⑤ 证据` / `⑥ 副作用` | 模板、SELF_STATE |
+| 别名式 | 「**修法**：…」「**diff 证据**：…」「**附带教训**：…」 | corrections.md 历史格式 |
+
+判定标准不因写法而放宽：三组各要一条 ≥10 字、非占位符、非只有问句的答案，且记录带日期、在 `--days` 窗口内。
+
+`check_state.sh` 同样认两种实例格式：模板式（`| **最后更新** |` + `## 待办承诺`）与交接式（H1「本班刷新 …」/ `> **最后更新** … · **模型** …` / `## 当前真正在等的`）。取不到日期才 exit 1，取不到模型/待办只 WARN。
 
 ## 文件结构
 
 ```
 csb-metacognition/
-├── README.md                    # 本文件（v2.2.1）
-├── SKILL.md                     # 元认知技能详细说明（v2.2.1）
+├── README.md                    # 本文件（v2.2.2）
+├── SKILL.md                     # 元认知技能详细说明（v2.2.2）
 ├── templates/
 │   ├── SELF_STATE.md            # 自我状态模板（含层级追踪表）
 │   └── HEARTBEAT.md             # 心跳检查模板

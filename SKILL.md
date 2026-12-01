@@ -3,7 +3,7 @@ name: metacognition-skill
 description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'
 compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
-metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.1", "source": "carbon-silicon-bond" }
+metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.2.2", "source": "carbon-silicon-bond" }
 ---
 
 # Metacognition Skill - 元认知技能
@@ -296,7 +296,7 @@ AI 对时间有两种感知：
 
 ```
 metacognition-skill/
-├── SKILL.md                    # 本文件（v2.2.1）
+├── SKILL.md                    # 本文件（v2.2.2）
 ├── templates/
 │   ├── SELF_STATE.md           # 自我状态模板（含层级追踪）
 │   └── HEARTBEAT.md            # 心跳检查模板

@@ -7,19 +7,21 @@
  *   SKILL 写着「④⑤⑥ 三问必须落盘，空答=未通过」—— 这条最关键的判定，
  *   不在任何检查里。于是 13/13 PASS 的绿，对"机制是否存在"零信息。
  *
- * 本脚本补的就是这条：读**实例**（不是本仓）的落盘记录，看 ④改了什么 / ⑤证据 /
- * ⑥副作用 是不是非空、日期是不是新的。空答 / 占位符 / 缺项 / 过期 → exit 1。
+ * 兼容两种落盘格式（v2.2.2）：
+ *   A. 标记式 —— 行内出现 ④ ⑤ ⑥（模板 / SELF_STATE 直接写题号）
+ *   B. 别名式 —— 小节标题带日期，正文用「修法 / diff 证据 / 附带教训」这类标签
+ *                （corrections.md 的历史格式；对应关系见 GROUPS.aliases）
+ *   同一文件内可混用：切片按「带日期的标题」，组内两种写法都认。
  *
  * 用法：
- *   node scripts/check-reflection.js --instance ~/.openclaw/workspace [--days 7]
- *   默认 instance = 当前目录，days = 7
+ *   node scripts/check-reflection.js --instance ~/.openclaw/workspace [--days 7] [--verbose]
  *
  * 判据（机械可核）：
- *   1. 在 SELF_STATE.md / self-improving/corrections.md / self-improving/lessons.md
- *      里找到 ④⑤⑥ 三问成组的记录
- *   2. 三问答案去掉标签后，各 ≥10 个非空白字符，且不是 [占位符]
- *   3. 记录带 YYYY-MM-DD 日期，且距今 ≤ --days 天
- *   任一不满足 → exit 1（且该条记录不会被算作"最新可用"）
+ *   ① 一条记录 = 一个带 YYYY-MM-DD 的段落（无日期标题的文件按 ④ 分组）
+ *   ② 三组（④改了什么 / ⑤证据 / ⑥副作用）各要有一条实质答案：
+ *      去空白 ≥10 字、不是 [占位符]、不是只有问句
+ *   ③ 记录日期在 --days 天内
+ *   至少一条记录满足 ②+③ → exit 0；否则 exit 1（并列出每条缺什么）
  */
 'use strict';
 const fs = require('fs');
@@ -31,145 +33,192 @@ function arg(name, fallback) {
   const v = process.argv[i + 1];
   return v && !v.startsWith('--') ? v : fallback;
 }
+const hasFlag = (name) => process.argv.includes('--' + name);
 
 const instance = path.resolve(arg('instance', process.cwd()));
 const days = parseInt(arg('days', '7'), 10) || 7;
+const verbose = hasFlag('verbose');
 const MIN_CHARS = 10;
 
-const MARKERS = [
-  { id: '④ 改了什么', ch: '④', label: /改了什么/ },
-  { id: '⑤ 证据是什么', ch: '⑤', label: /证据/ },
-  { id: '⑥ 副作用是什么', ch: '⑥', label: /副作用/ },
+// 别名式允许历史写法，但语义必须对得上：
+// ④ = 具体动作/改动对象；⑤ = 可复核的读数/commit/文件；⑥ = 连带影响与回滚
+const GROUPS = [
+  { id: '④ 改了什么', sym: '④', aliases: ['改了什么', '修法', '修正', '改动', '做法', '硬性做法', '已修正', '处置'] },
+  { id: '⑤ 证据', sym: '⑤', aliases: ['diff 证据', '证据', '验证', '实测', '读数', '补验', '复跑', '复现'] },
+  { id: '⑥ 副作用', sym: '⑥', aliases: ['副作用', '附带教训', '同源教训', '教训条', '回滚', '连带影响'] },
 ];
 const FILES = ['SELF_STATE.md', 'self-improving/corrections.md', 'self-improving/lessons.md'];
 
-console.log(`=== 元认知行为检查（六问落盘）===`);
+const squash = (s) => s.replace(/\s/g, '');
+const isPlaceholder = (s) => /^\[[^\]]*\]$/.test(squash(s));
+const isLabelOnly = (s) =>
+  /^(我)?(改了什么|做了什么|证据是什么|证据|副作用是什么|副作用)$/.test(
+    squash(s).replace(/[？?：:。.,，]/g, '')
+  );
+
+/** 「**标签**：答案」→ { label, value } */
+const LABEL_RE = /^\s*(?:[-*>]\s*)?(?:\d+\.\s*)?(?:\*\*)?([^：:]{1,16}?)(?:\*\*)?\s*[：:]\s*(.*)$/;
+function parseLabelLine(line) {
+  const m = line.match(LABEL_RE);
+  if (!m) return null;
+  const label = m[1].replace(/[🔴🆕📌✅❌⚠️]/g, '').trim();
+  return { label, value: m[2].trim() };
+}
+
+function matchGroup(label) {
+  const l = squash(label);
+  for (const g of GROUPS) {
+    if (l.includes(g.sym)) return g.id;
+    for (const a of g.aliases) {
+      // 标签要短，避免长句里偶然出现「证据」二字就被算作证据栏
+      if (l.includes(squash(a)) && l.length <= squash(a).length + 4) return g.id;
+    }
+  }
+  return null;
+}
+
+/** 从若干行里收集三组答案；两种写法都认 */
+function collectGroups(lines) {
+  const answers = {};
+  const push = (id, v) => { (answers[id] = answers[id] || []).push(v); };
+
+  lines.forEach((line) => {
+    // A. 标记式：行内含 ④⑤⑥ —— 取**最先出现**的那个，
+    //    否则「⑥ 副作用……（0 条完整 ④⑤⑥ 记录）」会被误判成 ④
+    let g = null;
+    let at = Infinity;
+    for (const x of GROUPS) {
+      const i = line.indexOf(x.sym);
+      if (i !== -1 && i < at) { at = i; g = x; }
+    }
+    if (g) {
+      const v = line
+        .slice(line.indexOf(g.sym) + 1)
+        .replace(/^\s*\**\s*/, '')
+        .replace(/^[？?:：]\s*/, '')
+        .replace(/🔴?\s*落盘必答/g, '')
+        .trim();
+      push(g.id, v);
+      return;
+    }
+    // B. 别名式
+    const parsed = parseLabelLine(line);
+    if (!parsed) return;
+    const gid = matchGroup(parsed.label);
+    if (gid) push(gid, parsed.value);
+  });
+  return answers;
+}
+
+const DATE_HEAD_RE = /^#{1,3}\s+.*?(\d{4}-\d{2}-\d{2})/;
+
+function scanFile(lines) {
+  const heads = [];
+  lines.forEach((l, i) => {
+    const m = l.match(DATE_HEAD_RE);
+    if (m) heads.push({ line: i, date: m[1] });
+  });
+
+  if (heads.length) {
+    return heads.map((h, i) => {
+      const end = i + 1 < heads.length ? heads[i + 1].line : lines.length;
+      return { startLine: h.line, date: h.date, answers: collectGroups(lines.slice(h.line, end)) };
+    });
+  }
+
+  // 无日期标题：按 ④ 分组（模板 / 单段式）
+  const starts = [];
+  lines.forEach((l, i) => { if (l.includes('④')) starts.push(i); });
+  if (!starts.length) return [];
+  return starts.map((s, i) => {
+    const end = i + 1 < starts.length ? starts[i + 1] : lines.length;
+    return { startLine: s, date: null, answers: collectGroups(lines.slice(s, end)) };
+  });
+}
+
+function evaluate(entry, lines) {
+  const ctx = lines.slice(Math.max(0, entry.startLine - 3), entry.startLine + 1).join(' ');
+  const date = entry.date || (ctx.match(/\d{4}-\d{2}-\d{2}/) || [])[0] || null;
+  const gaps = [];
+  GROUPS.forEach((g) => {
+    const ok = (entry.answers[g.id] || []).some((a) => {
+      const t = (a || '').trim();
+      return t && !isPlaceholder(t) && !isLabelOnly(t) && squash(t).length >= MIN_CHARS;
+    });
+    if (!ok) gaps.push(g.id);
+  });
+  return { date, gaps, filled: GROUPS.length - gaps.length };
+}
+
+console.log('=== 元认知行为检查（六问落盘）===');
 console.log(`instance: ${instance}`);
 console.log(`窗口: ${days} 天\n`);
 
-const squash = (s) => s.replace(/\s/g, '');
-const nonEmptyLen = (s) => squash(s).length;
-const isPlaceholder = (s) => /^\[[^\]]*\]$/.test(squash(s));
-const isLabelOnly = (text) => {
-  const t = squash(text).replace(/[？?：:。.,，]/g, '');
-  return /^(我)?(改了什么|做了什么|证据是什么|证据|副作用是什么|副作用)$/.test(t);
-};
+const today = new Date();
+let anyUsable = false;
+let scanned = 0;
+const problems = [];
 
-/** 从一行里剥出答案：去掉 bullet / 标记 / 问句标签，返回剩余部分 */
-function stripLabel(line) {
-  let s = line.replace(/^\s*(?:[-*>]\s*)?(?:\d+\.\s*)?/, '');
-  s = s.replace(/[④⑤⑥]\s*/, '');
-  s = s.replace(/\*\*/g, '');
-  s = s.replace(/🔴?\s*落盘必答/g, '');
-  // 「我改了什么？答案」/「改了什么：答案」→ 取第一个问号/冒号之后
-  const m = s.match(/^[^？?：:]{0,24}[？?：:]\s*(.*)$/);
-  if (m) return m[1].trim();
-  // 「④ 我改了什么」后面没有标点：整句都算标签
-  if (/^(我)?(改了什么|做了什么|证据是什么|副作用是什么)\s*$/.test(s.trim())) return '';
-  return s.trim();
-}
-
-function scanFile(rel) {
+for (const rel of FILES) {
   const full = path.join(instance, rel);
-  if (!fs.existsSync(full)) return { rel, exists: false, records: [] };
+  if (!fs.existsSync(full)) { console.log(`·  ${rel} 不存在，跳过`); continue; }
   const lines = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n').split('\n');
-  const records = [];
-  let cur = null;
+  const all = scanFile(lines).filter((e) => Object.keys(e.answers).length > 0);
 
-  const flush = () => { if (cur) records.push(cur); cur = null; };
+  const marker = all.filter((e) => lines.slice(e.startLine).some((l) => l.includes('④')));
+  const mode = marker.length === all.length && all.length ? '标记式' : all.length ? '混合（④⑤⑥ + 别名）' : '—';
+  console.log(`📄 ${rel} — ${mode}，可判定记录 ${all.length} 条`);
+  if (!all.length) {
+    console.log('   （没有带日期或 ④ 的落盘记录 —— 这一段不算"通过"，算"没东西可验"）');
+    continue;
+  }
 
-  lines.forEach((line, idx) => {
-    const marker = MARKERS.find((m) => line.includes(m.ch));
-
-    if (marker) {
-      if (marker.ch === '④') { flush(); cur = { answers: {}, line: idx }; }
-      if (cur) cur.answers[marker.id] = stripLabel(line);
-      return;
+  all.forEach((e) => {
+    const { date, gaps, filled } = evaluate(e, lines);
+    scanned++;
+    let age = null;
+    if (date) {
+      const d = new Date(date + 'T00:00:00');
+      age = Number.isNaN(d.getTime()) ? NaN : Math.floor((today - d) / 86400000);
     }
+    const stale = age !== null && !Number.isNaN(age) && age > days;
+    const usable = gaps.length === 0 && date && !stale && !Number.isNaN(age);
+    if (usable) anyUsable = true;
 
-    if (/^#{1,2}[ \t]/.test(line)) return; // 标题不打断成组记录
-    if (cur) {
-      const key = Object.keys(cur.answers).pop();
-      if (key && line.trim()) {
-        // 累积到当前问题（模板里答案是另起一行写的）
-        cur.answers[key] = (cur.answers[key] ? cur.answers[key] + ' ' : '') + line.trim().replace(/^[>\-*]+\s*/, '');
-      }
+    const why = [
+      gaps.length ? '缺 ' + gaps.join(' / ') : null,
+      !date ? '缺日期' : null,
+      stale ? `过期 ${age} 天` : null,
+    ].filter(Boolean).join('；');
+    const line = `   ${usable ? '✅' : '✗ '} ${date || '无日期'} · ${filled}/${GROUPS.length}${why ? ' — ' + why : ''}`;
+    if (verbose || !usable) console.log(line);
+
+    if (!usable) {
+      problems.push(`${rel} · ${date || '无日期'}：${[
+        gaps.length ? '缺 ' + gaps.join(' / ') : null,
+        !date ? '缺日期（无法判断新旧）' : null,
+        stale ? `已过期 ${age} 天（窗口 ${days} 天）` : null,
+      ].filter(Boolean).join('；')}`);
     }
   });
-  flush();
-
-  const complete = [];
-  records.forEach((r) => {
-    if (MARKERS.some((m) => !(m.id in r.answers))) return;
-    const context = lines.slice(Math.max(0, r.line - 3), r.line + 1).join(' ');
-    const dates = (context + ' ' + Object.values(r.answers).join(' ')).match(/\d{4}-\d{2}-\d{2}/g);
-    complete.push({ answers: r.answers, date: dates ? dates[dates.length - 1] : null });
-  });
-  return { rel, exists: true, records: complete };
 }
 
-const results = FILES.map(scanFile);
-if (!results.some((r) => r.exists)) {
-  console.error('❌ 三个候选文件一个都不存在：' + FILES.join(' / '));
+if (!scanned) {
+  console.error('❌ 三个候选文件里没有任何可判定的记录。');
   console.error('   → 这不是"通过"，是"没东西可验"。');
   process.exit(1);
 }
 
-const all = [];
-results.forEach((r) => {
-  if (!r.exists) { console.log(`·  ${r.rel} 不存在，跳过`); return; }
-  console.log(`📄 ${r.rel}: 完整 ④⑤⑥ 记录 ${r.records.length} 组`);
-  r.records.forEach((rec) => all.push({ ...rec, rel: r.rel }));
-});
-
-if (!all.length) {
-  console.error('\n❌ 没有任何一组完整的 ④⑤⑥ 落盘记录。');
-  console.error('   规范说「空答 = 未通过」—— 现在连题都没答。');
-  console.error('   修法：在 SELF_STATE.md 或 self-improving/corrections.md 里按模板补一次自问，');
-  console.error('   每问写清对象/读数/回滚点，并在记录上方写日期 YYYY-MM-DD。');
-  process.exit(1);
-}
-
-const today = new Date();
-const problems = [];
-let latest = null;
-
-all.forEach((rec) => {
-  const bad = [];
-  MARKERS.forEach((m) => {
-    const a = (rec.answers[m.id] || '').trim();
-    if (!a) bad.push(`${m.id} 空答`);
-    else if (isPlaceholder(a)) bad.push(`${m.id} 仍是占位符 ${a}`);
-    else if (isLabelOnly(a)) bad.push(`${m.id} 只有问句、没有答案`);
-    else if (nonEmptyLen(a) < MIN_CHARS) bad.push(`${m.id} 只有 ${nonEmptyLen(a)} 字（要求 ≥${MIN_CHARS}）`);
-  });
-
-  let age = null;
-  if (!rec.date) bad.push('缺日期（无法判断新旧）');
-  else {
-    const d = new Date(rec.date + 'T00:00:00');
-    age = Number.isNaN(d.getTime()) ? NaN : Math.floor((today - d) / 86400000);
-    if (Number.isNaN(age)) bad.push(`日期无法解析：${rec.date}`);
-    else if (age > days) bad.push(`已过期 ${age} 天（窗口 ${days} 天）`);
-  }
-
-  const tag = `${rec.rel} · ${rec.date || '无日期'}`;
-  if (bad.length) problems.push(`${tag}：${bad.join('；')}`);
-  else if (!latest || rec.date > latest) latest = rec.date;
-});
-
-if (latest) {
-  console.log(`\n✅ 通过：存在 ${days} 天内三问俱答的落盘记录（最新 ${latest}）`);
-  if (problems.length) {
-    console.log(`（另有 ${problems.length} 组不合格，未被计为通过：`);
-    problems.slice(0, 3).forEach((p) => console.log('   - ' + p));
-    if (problems.length > 3) console.log(`   … 其余 ${problems.length - 3} 组略`);
-    console.log('）');
-  }
+if (anyUsable) {
+  console.log(`\n✅ 通过：存在 ${days} 天内三组俱答的落盘记录。`);
+  if (problems.length) console.log(`（另有 ${problems.length} 条未达标，未计为通过；--verbose 看全部）`);
   process.exit(0);
 }
 
-console.error('\n❌ 未通过 —— 没有一组记录同时满足「三问俱答 + 未过期」：');
-problems.forEach((p) => console.error('   - ' + p));
-console.error('\n这条检查存在的意义：让「答了没有」变成会报红的事，而不只是模板里的一句话。');
+console.error(`\n❌ 未通过 —— ${scanned} 条记录里没有一条同时满足「三组俱答 + 未过期」：`);
+problems.slice(0, 8).forEach((p) => console.error('   - ' + p));
+if (problems.length > 8) console.error(`   … 其余 ${problems.length - 8} 条略`);
+console.error('\n判定口径：④ 改了什么（动作+对象）· ⑤ 证据（读数/commit/文件）· ⑥ 副作用（连带影响+回滚点）。');
+console.error('别名同样算数：修法/修正/硬性做法 = ④，diff 证据/补验/复跑 = ⑤，附带教训/回滚 = ⑥。');
+console.error('这条检查存在的意义：让「答了没有」变成会报红的事，而不只是模板里的一句话。');
 process.exit(1);
