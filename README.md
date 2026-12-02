@@ -270,8 +270,8 @@ node scripts/caliber-check.js --scores scoring/scores-2026-11-29.json  # 评分�
 
 ```
 csb-metacognition/
-├── README.md                    # 本文件（v2.4.0）
-├── SKILL.md                     # 元认知技能详细说明（v2.4.0）
+├── README.md                    # 本文件（v2.4.1）
+├── SKILL.md                     # 元认知技能详细说明（v2.4.1）
 ├── templates/
 │   ├── SELF_STATE.md            # 自我状态模板（含层级追踪表）
 │   └── HEARTBEAT.md             # 心跳检查模板

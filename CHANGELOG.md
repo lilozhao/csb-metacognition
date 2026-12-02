@@ -1,3 +1,21 @@
+## v2.4.1（2026-12-02）— A/B/C 收尾：MC-07（安装步骤写死本机路径）
+
+知薇 11-29 报告 11 条 findings 的最后一条。此前 A 组（v2.2.1）修 MC-01/04/05/08/11，
+B 组（v2.3.0）修 MC-02/03/06/09/10，唯独 MC-07 留着。
+
+### 🐛 修
+- `SKILL.md:92-96` 安装步骤此前是 `cp templates/SELF_STATE.md /home/node/.openclaw/workspace/`
+  —— 对作者本机可用，对所有人不可用。改为 `WS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"` + `"$WS"/`
+- 并补一句口径：**这个仓唯一的产出方式就是「被照着做」**，写死路径等于对其他所有人失效
+
+### 🔒 加判据（防止它再回来）
+- `scripts/check-frontmatter.js` 新增绝对路径扫描：`/home/<user>/`、`/Users/<user>/` → exit 1 并报行号
+- 为什么放在 frontmatter 检查里：**frontmatter 合法 ≠ 装得上**，路径写死同样让人装不上，同属「入口可用性」
+- `test/test-validators.test.js` +5 例（16/16）：合法 / 引号未闭合 / 写死路径 / 变量占位正例 / **变异自检（拆掉新判据后用例必须红）**
+
+### 🧪 自测
+- `npm test` 全绿（16 validator + frontmatter + evomap 7 PASS/0 FAIL + template-sync + selftest 27）
+
 # Changelog
 
 ## v2.4.0（2026-12-01）— C 组：把「均分」钉在口径上

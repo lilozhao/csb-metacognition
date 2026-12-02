@@ -27,6 +27,7 @@ const { spawnSync } = require('child_process');
 const REPO = path.join(__dirname, '..');
 const TEMPLATE_CHECK = path.join(REPO, 'scripts', 'check-template-sync.js');
 const STATE_CHECK = path.join(REPO, 'scripts', 'check_state.sh');
+const FM_CHECK = path.join(REPO, 'scripts', 'check-frontmatter.js');
 
 let passed = 0;
 let failed = 0;
@@ -195,6 +196,78 @@ test('判据自检：把陈旧阈值改成永不报警 → 本测试必须红', 
 
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(ws, { recursive: true, force: true });
+});
+
+// ── MC-07：安装步骤写死本机路径 ─────────────────────────
+function writeFm(dir, body) {
+  const p = path.join(dir, 'SKILL.md');
+  fs.writeFileSync(p, body, 'utf8');
+  return p;
+}
+function runFm(file) {
+  const r = spawnSync(process.execPath, [FM_CHECK, file], { encoding: 'utf8', timeout: 20000 });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+const FM_OK = [
+  '---',
+  'name: t',
+  "description: 'demo'",
+  'compatibility: OpenClaw',
+  'metadata: {"version": "0.0.0"}',
+  '---',
+  '',
+  '## 安装',
+  '',
+].join('\n');
+
+test('frontmatter 合法 → exit 0', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csb-fm-ok-'));
+  const r = runFm(writeFm(dir, FM_OK));
+  assert.strictEqual(r.code, 0, r.out);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('引号未闭合（MC-01 原样）→ exit 1', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csb-fm-q-'));
+  const bad = FM_OK.replace("description: 'demo'", "description: 'demo'compatibility: OpenClaw");
+  const r = runFm(writeFm(dir, bad));
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.out, /引号未闭合|粘进了/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('安装步骤写死 /home/<user>/ → exit 1（MC-07）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csb-fm-abs-'));
+  const bad = FM_OK + '\n```bash\ncp templates/SELF_STATE.md /home/node/.openclaw/workspace/\n```\n';
+  const r = runFm(writeFm(dir, bad));
+  assert.strictEqual(r.code, 1, r.out);
+  assert.match(r.out, /写死了本机绝对路径/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('用 $OPENCLAW_WORKSPACE 占位 → exit 0（正例，防误报）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csb-fm-var-'));
+  const ok = FM_OK + '\n```bash\nWS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"\ncp templates/SELF_STATE.md "$WS"/\n```\n';
+  const r = runFm(writeFm(dir, ok));
+  assert.strictEqual(r.code, 0, r.out);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('判据自检：拆掉绝对路径检查 → 上面的 MC-07 用例必须红', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csb-fm-mut-'));
+  const src = fs.readFileSync(FM_CHECK, 'utf8');
+  const mutated = src.replace('if (absHits.size) {', 'if (false) {');
+  assert.notStrictEqual(mutated, src, '变异没生效');
+  const mutPath = path.join(dir, 'check-frontmatter.js');
+  fs.writeFileSync(mutPath, mutated, 'utf8');
+
+  const sk = path.join(dir, 'SKILL.md');
+  fs.writeFileSync(sk, FM_OK + '\n```bash\ncp x /home/node/.openclaw/workspace/\n```\n', 'utf8');
+  const r = spawnSync(process.execPath, [mutPath, sk], { encoding: 'utf8', timeout: 20000 });
+  assert.strictEqual(r.status, 0, '变异后写死路径不再报红 → 说明新增判据真的在起作用');
+
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 console.log(`\n通过: ${passed}\n失败: ${failed}\n`);

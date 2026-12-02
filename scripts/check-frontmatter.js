@@ -8,6 +8,10 @@
  *   compatibility → 平台声明消失。修它只要一个换行，但它活到了 v2.2.0 ——
  *   因为 scripts = {}，没有任何 CI 会去解析自己的 frontmatter。
  *
+ * 2026-12-02 追加（同报告 MC-07）：安装步骤里硬编码 /home/node/.openclaw/workspace/。
+ *   对作者本机可用，对所有人不可用 —— 而「照着做」是这个仓唯一的产出方式。
+ *   frontmatter 合法 ≠ 装得上：路径写死同样让人装不上，所以一并在这里判。
+ *
  * 零依赖实现（不要求装 pyyaml / js-yaml）：只校验语法形态，不解释语义。
  * 跑法：node scripts/check-frontmatter.js [SKILL.md 路径]
  *   默认 SKILL.md；exit 0 = 合法，1 = 非法
@@ -114,11 +118,32 @@ try {
   warns.push(`版本一致性检查跳过：${e.message}`);
 }
 
+// ── 安装步骤不得写死某台机器的绝对路径（MC-07）───────────────
+// 只查 /home/<user>/ 与 /Users/<user>/ 这类「一定是某人本机」的形态；
+// /usr/local/... 这类系统路径不在此列（那是跨机器通用的）。
+const ABS_HOME = /(?:\/home\/[A-Za-z0-9_.-]+|\/Users\/[A-Za-z0-9_.-]+)\//g;
+const absHits = new Set();
+let absm;
+while ((absm = ABS_HOME.exec(text)) !== null) {
+  // 报出行号，便于直接改
+  const line = text.slice(0, absm.index).split('\n').length;
+  absHits.add(`第 ${line} 行：${absm[0]}`);
+}
+if (absHits.size) {
+  for (const h of absHits) {
+    errors.push(
+      `安装指令写死了本机绝对路径 → ${h}\n` +
+      `   后果：除作者外所有人照着抄都会写到不存在的目录（或覆盖别人的）。\n` +
+      `   修法：用 <workspace> 占位符或 $OPENCLAW_WORKSPACE 变量。`
+    );
+  }
+}
+
 if (warns.length) warns.forEach((w) => console.log(`⚠️  NOTE: ${w}`));
 if (errors.length) errors.forEach((e) => console.error(`❌ FAIL: ${e}`));
 if (versionProblems.length) versionProblems.forEach((e) => console.error(`❌ FAIL: ${e}`));
 if (errors.length || versionProblems.length) {
-  if (errors.length) console.error(`\n${errors.length} 项 frontmatter 语法失败 —— 严格 YAML 解析器下这个 Skill 会装不上。`);
+  if (errors.length) console.error(`\n${errors.length} 项检查失败 —— 严格 YAML 解析器下装不上，或安装步骤照抄会失败。`);
   if (versionProblems.length) console.error(`\n${versionProblems.length} 项版本一致性失败 —— VERSION / package.json / SKILL metadata 必须三处相同。`);
   process.exit(1);
 }

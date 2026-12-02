@@ -3,7 +3,7 @@ name: metacognition-skill
 description: '元认知：自我状态记录、承诺追踪、定期反思（知道自己做什么/做得怎样/承诺做了吗）。触发：反思、自我检查、承诺追踪。'
 compatibility: OpenClaw, Hermes Agent, Gemini CLI, OpenCode, any Agent Skills-compatible platform
 homepage: https://gitee.com/lilozhao/csb-metacognition
-metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.4.0", "source": "carbon-silicon-bond" }
+metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.4.1", "source": "carbon-silicon-bond" }
 ---
 
 # Metacognition Skill - 元认知技能
@@ -88,13 +88,20 @@ metadata: { "openclaw": { "emoji": "🧠" }, "version": "2.4.0", "source": "carb
 
 ### 1. 复制模板文件到 workspace
 
+先确定你的工作区目录（下面统一用 `$WS`；OpenClaw 下通常已是 `$OPENCLAW_WORKSPACE`）：
+
 ```bash
+WS="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"   # 换成你自己的实际路径
+mkdir -p "$WS"
+
 # 自我状态文件
-cp templates/SELF_STATE.md /home/node/.openclaw/workspace/
+cp templates/SELF_STATE.md "$WS"/
 
 # 心跳检查文件（如果不存在）
-cp templates/HEARTBEAT.md /home/node/.openclaw/workspace/
+cp templates/HEARTBEAT.md "$WS"/
 ```
+
+> 不要照抄别人的绝对路径：这个仓唯一的产出方式就是「被照着做」，写死某台机器的路径等于对其他所有人失效。
 
 ### 2. 修改 SOUL.md
 
@@ -308,7 +315,7 @@ node scripts/check-compliance.js --instance ~/.openclaw/workspace --write    # �
 
 ```
 metacognition-skill/
-├── SKILL.md                    # 本文件（v2.4.0）
+├── SKILL.md                    # 本文件（v2.4.1）
 ├── templates/
 │   ├── SELF_STATE.md           # 自我状态模板（含层级追踪）
 │   └── HEARTBEAT.md            # 心跳检查模板
